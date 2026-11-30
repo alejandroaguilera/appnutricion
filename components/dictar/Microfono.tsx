@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OndaVoz } from "./OndaVoz";
 
 const suscribir = () => () => {};
 const disponible = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -13,6 +14,8 @@ export function Microfono({ bloqueado, agregar, ocupar }: {
   const [fase, cambiar] = useState<"libre" | "permiso" | "grabando" | "transcribiendo">("libre");
   const [segundos, contar] = useState(0);
   const [aviso, avisar] = useState("");
+  // El flujo vivo del micrófono, para dibujar la onda mientras se graba.
+  const [flujoVivo, verFlujo] = useState<MediaStream | null>(null);
   const sesion = useRef<AbortController | null>(null);
   const grabador = useRef<MediaRecorder | null>(null);
   const alTexto = useRef(agregar);
@@ -50,6 +53,7 @@ export function Microfono({ bloqueado, agregar, ocupar }: {
       const limpiar = () => {
         clearInterval(reloj);
         clearTimeout(limite);
+        verFlujo(null);
         if (flujo) liberar(flujo);
       };
       control.signal.addEventListener("abort", () => {
@@ -80,6 +84,7 @@ export function Microfono({ bloqueado, agregar, ocupar }: {
         }
       };
       rec.start();
+      verFlujo(flujo);
       contar(0);
       cambiar("grabando");
     } catch {
@@ -98,9 +103,10 @@ export function Microfono({ bloqueado, agregar, ocupar }: {
       onClick={() => grabando ? grabador.current?.stop() : void iniciar()}>
       {grabando ? <Square /> : <Mic />}
     </Button>
-    {(fase !== "libre" || aviso) && <div className="order-last flex basis-full items-center justify-between text-sm text-muted">
-      <span role="status">{grabando ? `Grabando · ${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}` :
+    {(fase !== "libre" || aviso) && <div className="order-last flex basis-full items-center justify-between gap-3 text-sm text-muted">
+      <span role="status" className="shrink-0 tabular-nums">{grabando ? `Grabando · ${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}` :
         fase === "permiso" ? "Esperando permiso…" : fase === "transcribiendo" ? "Transcribiendo…" : aviso}</span>
+      {grabando && flujoVivo && <OndaVoz flujo={flujoVivo} />}
       {fase !== "libre" && <Button variant="ghost" onClick={() => {
         sesion.current?.abort();
         sesion.current = null;

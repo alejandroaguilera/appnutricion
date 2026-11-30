@@ -13,6 +13,11 @@ envía el audio binario a `POST /api/transcribe` y añade el texto al borrador p
 revisión. Desde la lista o la conversación se puede confirmar su eliminación local.
 Se descarta también el texto a medio escribir y se conservan las comidas registradas.
 
+Mientras graba se dibuja la onda del micrófono (`components/dictar/OndaVoz.tsx`):
+barras que siguen el volumen real, con `AnalyserNode` sobre el mismo flujo que
+se graba. Es la señal de que el teléfono sí está escuchando; tras ~3.5 s sin
+voz dice «No te escucho». Se pinta fuera de React (`requestAnimationFrame`).
+
 ## Ronda 12 — sincronización: pruebas primero, luego los cambios
 
 **Hay pruebas automáticas** (`npm test`, vitest + fake-indexeddb, en `tests/`).
