@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { EliminarDictado } from "./EliminarDictado";
 import Link from "next/link";
 import { ChevronRight, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -67,8 +68,8 @@ export function ListaDictados() {
                   ? primerMensaje
                   : "Sin dictar todavía";
             return (
-              <li key={d.id}>
-                <Link href={`/dictar/${d.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3">
+              <li key={d.id} className="flex flex-wrap items-center pr-2">
+                <Link href={`/dictar/${d.id}`} className="flex min-w-36 flex-1 min-h-16 items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-sm font-medium text-foreground">
                       <span className="capitalize">{fechaLarga(d.fecha)}</span>
@@ -80,6 +81,7 @@ export function ListaDictados() {
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted" />
                 </Link>
+                <EliminarDictado id={d.id} registrada={d.estado === "registrada"} alEliminar={() => setDictados(prev => prev?.filter(x => x.id !== d.id) ?? [])} />
               </li>
             );
           })}

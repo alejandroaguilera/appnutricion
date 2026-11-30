@@ -72,3 +72,35 @@ export async function mutarDictado(
   await tx.done;
   return siguiente;
 }
+
+const dictadosEnUso = new Set<string>();
+
+// El bloqueo Web Locks se comparte entre pestañas y se libera al cerrar la página.
+export async function conDictadoLibre(id: string, accion: () => Promise<void>) {
+  if (!navigator.locks) {
+    if (dictadosEnUso.has(id)) throw new Error("Conversación en uso");
+    dictadosEnUso.add(id);
+    try {
+      await accion();
+    } finally {
+      dictadosEnUso.delete(id);
+    }
+    return;
+  }
+  await navigator.locks.request(`dictado:${id}`, { ifAvailable: true }, async bloqueo => {
+    if (bloqueo) await accion();
+    else throw new Error("Conversación en uso");
+  });
+}
+
+export async function eliminarDictado(id: string) {
+  await conDictadoLibre(id, async () => {
+    const db = await getDB();
+    await db.delete("dictados", id);
+    try {
+      localStorage.removeItem(`appnutricion:dictado:${id}:texto`);
+    } catch {
+      // El navegador puede impedir el acceso al almacenamiento del borrador.
+    }
+  });
+}

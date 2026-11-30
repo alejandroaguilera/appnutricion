@@ -4,7 +4,14 @@ Estado real de construcción contra el orden de fases del §9 de `APP-NUTRICION-
 El spec es el contrato de diseño y no se edita; este archivo es lo que va cambiando.
 
 **En vivo:** https://appnutricion.mrhapps.mx
-**Última actualización:** 2026-11-30 (ronda 12 — sincronización con pruebas; ronda 11 — dictar el día, Hoy, estimador)
+**Última actualización:** 2026-11-30 (ronda 13 — micrófono y eliminación en Dictar)
+
+## Ronda 13 — conversaciones de Dictar
+
+El compositor centra sus controles y permite grabar hasta cinco minutos. Al detener,
+envía el audio binario a `POST /api/transcribe` y añade el texto al borrador para
+revisión. Desde la lista o la conversación se puede confirmar su eliminación local.
+Se descarta también el texto a medio escribir y se conservan las comidas registradas.
 
 ## Ronda 12 — sincronización: pruebas primero, luego los cambios
 

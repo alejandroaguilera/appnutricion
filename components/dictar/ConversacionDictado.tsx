@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { Microfono } from "./Microfono";
+import { EliminarDictado } from "./EliminarDictado";
+import { conDictadoLibre } from "@/lib/db/dictados";
 import { ChevronLeft, RotateCw, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useHoyData } from "@/lib/hooks/useHoyData";
@@ -94,6 +97,7 @@ export function ConversacionDictado() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [altoPanel, setAltoPanel] = useState(160);
 
+  const [audioActivo, ocuparAudio] = useState(false);
   const candado = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -317,11 +321,16 @@ export function ConversacionDictado() {
     await pedirRespuesta(d);
   };
 
+  const ejecutar = (accion: () => Promise<void>) => {
+    if (audioActivo || pensando || registrando) return;
+    void conDictadoLibre(id, accion).catch(() => setAviso("La conversación está en uso. Intenta de nuevo en un momento."));
+  };
+
   const enviarTexto = () => {
     // Si había respuestas a medio tocar, viajan junto con el texto en vez de
     // perderse en silencio.
     const respuestasTexto = hayRespuestas(respuestas) ? formatearRespuestas(preguntas, respuestas) : "";
-    void enviar([respuestasTexto, texto.trim()].filter(Boolean).join("\n"));
+    ejecutar(() => enviar([respuestasTexto, texto.trim()].filter(Boolean).join("\n")));
   };
 
   const reintentar = async () => {
@@ -419,7 +428,7 @@ export function ConversacionDictado() {
     }
   };
 
-  const editable = !registrada && !pensando && !registrando;
+  const editable = !audioActivo && !registrada && !pensando && !registrando;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
@@ -433,6 +442,7 @@ export function ConversacionDictado() {
             <ChevronLeft className="size-6" />
           </Link>
           <h1 className="text-lg font-semibold text-foreground">Dictar el día</h1>
+          <EliminarDictado id={id} registrada={registrada} bloqueado={pensando || registrando || audioActivo} alEliminar={() => router.replace("/dictar")} />
         </div>
         <SelectorDia
           fecha={dictado.fecha}
@@ -472,7 +482,7 @@ export function ConversacionDictado() {
                 ? `No llegó la respuesta: ${sinRespuesta.error}. Tu mensaje está guardado.`
                 : "Tu mensaje está guardado, pero la respuesta no llegó."}
             </p>
-            <Button variant="secondary" onClick={() => void reintentar()}>
+            <Button variant="secondary" onClick={() => ejecutar(reintentar)}>
               <RotateCw />
               Reintentar
             </Button>
@@ -543,7 +553,7 @@ export function ConversacionDictado() {
             respuestas={respuestas}
             titulosPorRef={titulosPorRef}
             onCambiar={setRespuestas}
-            onEnviar={() => void enviar(formatearRespuestas(preguntas, respuestas))}
+            onEnviar={() => ejecutar(() => enviar(formatearRespuestas(preguntas, respuestas)))}
             deshabilitado={!editable}
           />
         )}
@@ -591,15 +601,15 @@ export function ConversacionDictado() {
               <Button
                 size="lg"
                 className="w-full"
-                disabled={registrando || pensando || loading || !plan}
-                onClick={() => void registrar()}
+                disabled={audioActivo || registrando || pensando || loading || !plan}
+                onClick={() => ejecutar(registrar)}
               >
                 {registrando
                   ? "Registrando…"
                   : `Registrar ${registrables.length} ${registrables.length === 1 ? "comida" : "comidas"}`}
               </Button>
             )}
-            <div className="flex items-end gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <textarea
                 ref={area}
                 value={texto}
@@ -618,13 +628,19 @@ export function ConversacionDictado() {
                 autoCapitalize="sentences"
                 enterKeyHint="send"
                 aria-label="Lo que comiste"
-                className="min-h-14 flex-1 resize-none rounded-xl border border-border bg-surface p-3 text-base text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="min-h-14 min-w-0 flex-1 resize-none rounded-xl border border-border bg-surface p-3 text-base text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               />
+              <Microfono key={id} bloqueado={pensando || registrando} ocupar={ocuparAudio} agregar={(frase) => {
+                const actual = area.current?.value ?? texto;
+                const nuevo = actual + (actual && !/\s$/.test(actual) ? " " : "") + frase;
+                setTexto(nuevo);
+                guardarTexto(id, nuevo);
+              }} />
               <Button
                 size="icon"
-                className="size-14 shrink-0"
+                className="shrink-0 p-0"
                 aria-label="Enviar"
-                disabled={pensando || registrando || (!texto.trim() && !hayRespuestas(respuestas))}
+                disabled={audioActivo || pensando || registrando || (!texto.trim() && !hayRespuestas(respuestas))}
                 onClick={enviarTexto}
               >
                 <SendHorizontal />
