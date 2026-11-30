@@ -8,6 +8,12 @@ import type { FoodGroupRecord, FoodItemRecord, DishRecord, PlanRecord } from "./
 // por adelantado (§4) para que el registro funcione completo offline. Un
 // fallo de red aquí es silencioso a propósito: si ya hubo una hidratación
 // previa, la app sigue funcionando con lo que ya está en IndexedDB.
+// Se emite cuando la hidratación cambió el plan guardado (o lo trajo por
+// primera vez). En una instalación nueva las pantallas leen el plan antes de
+// que termine de bajar y, sin este aviso, se quedaban sin tiempos de comida
+// hasta la siguiente carga.
+export const EVENTO_PLAN_ACTUALIZADO = "appnutricion:plan-actualizado";
+
 export async function hydrateCatalog(): Promise<void> {
   const db = await getDB();
 
@@ -49,9 +55,13 @@ export async function hydrateCatalog(): Promise<void> {
       const { plan }: { plan: PlanRecord | null } = await planRes.json();
       if (plan) {
         const tx = db.transaction("plan", "readwrite");
+        const previo = (await tx.store.getAll())[0] ?? null;
         await tx.store.clear(); // un solo plan activo a la vez
         await tx.store.put(plan);
         await tx.done;
+        if (typeof window !== "undefined" && JSON.stringify(previo) !== JSON.stringify(plan)) {
+          window.dispatchEvent(new Event(EVENTO_PLAN_ACTUALIZADO));
+        }
       }
     }
   } catch {

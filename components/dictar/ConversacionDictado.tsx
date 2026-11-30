@@ -99,18 +99,8 @@ export function ConversacionDictado() {
   const area = useRef<HTMLTextAreaElement>(null);
 
   const fecha = dictado?.fecha ?? localDayString();
-  const { loading, plan, foodGroups, foodItems, meals, refresh } = useHoyData(fecha);
+  const { loading, plan, foodGroups, foodItems, meals } = useHoyData(fecha);
 
-  // En una instalación nueva el plan se lee antes de que termine de
-  // hidratarse el catálogo y el hook no se entera cuando llega. Sin plan no
-  // hay tiempos donde colgar las comidas (ni botón de registrar que sirva),
-  // así que aquí se insiste hasta tenerlo.
-  const sinPlan = !loading && !plan;
-  useEffect(() => {
-    if (!sinPlan) return;
-    const t = setInterval(() => void refresh(), 2000);
-    return () => clearInterval(t);
-  }, [sinPlan, refresh]);
 
   useEffect(() => {
     let vivo = true;

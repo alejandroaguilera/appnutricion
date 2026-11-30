@@ -33,6 +33,18 @@ export async function upsertDayLog(input: DayLogInput): Promise<UpsertDayLogResu
 
   const existente = await prisma.dayLog.findUnique({ where: { fecha } });
 
+  // El día ya existe y este PUT solo venía a crearlo: no hay nada que
+  // escribir. Aplicarlo pisaría con nulos el agua o el peso que otro escritor
+  // (Telegram, otro dispositivo) ya guardó.
+  if (existente && data.soloCrear) {
+    return {
+      dayLog: existente,
+      idCanonico: existente.id,
+      idRecibido: data.id,
+      reasignado: existente.id !== data.id,
+    };
+  }
+
   if (existente) {
     const dayLog = await prisma.dayLog.update({
       where: { id: existente.id },
@@ -56,6 +68,9 @@ export async function upsertDayLog(input: DayLogInput): Promise<UpsertDayLogResu
     // el findUnique y el create. Se relee y se aplica encima.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       const ganador = await prisma.dayLog.findUniqueOrThrow({ where: { fecha } });
+      if (data.soloCrear) {
+        return { dayLog: ganador, idCanonico: ganador.id, idRecibido: data.id, reasignado: ganador.id !== data.id };
+      }
       const dayLog = await prisma.dayLog.update({
         where: { id: ganador.id },
         data: { ...campos, revision: { increment: 1 } },

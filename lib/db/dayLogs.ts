@@ -64,7 +64,13 @@ export async function ensureDayLog(fecha: string): Promise<DayLogRecord> {
     revision: 1,
   };
   await store.put(record);
-  await tx.objectStore("outbox").add(newOutboxRecord("PUT", `/api/days/${record.id}`, toWire(record)));
+  // `soloCrear`: este PUT avisa que el día existe, no trae datos del atleta.
+  // Sin la marca, un día recién creado en el teléfono (registrar una comida
+  // sin haber reconciliado) llegaba al servidor con agua, peso y nota en null
+  // y borraba lo que ya se hubiera mandado por Telegram ese día.
+  await tx
+    .objectStore("outbox")
+    .add(newOutboxRecord("PUT", `/api/days/${record.id}`, { ...toWire(record), soloCrear: true }));
   await tx.done;
   return record;
 }

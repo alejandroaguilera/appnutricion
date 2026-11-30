@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localDayString } from "@/lib/date";
 import { reconcileDay } from "@/lib/sync/reconcile";
-import { getCachedPlan, getCachedFoodGroups, getCachedCatalog } from "@/lib/db/catalogSync";
+import {
+  getCachedPlan,
+  getCachedFoodGroups,
+  getCachedCatalog,
+  EVENTO_PLAN_ACTUALIZADO,
+} from "@/lib/db/catalogSync";
 import { getDayLogByFecha } from "@/lib/db/dayLogs";
 import { getMealEntriesForDay, getPortionsForMeal } from "@/lib/db/mealEntries";
 import type {
@@ -146,11 +151,15 @@ export function useHoyData(
     const alVolver = () => {
       if (document.visibilityState === "visible") void load();
     };
+    // El plan llegó o cambió después de que esta pantalla ya lo había leído.
+    const alCambiarPlan = () => void load();
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("online", alVolver);
+    window.addEventListener(EVENTO_PLAN_ACTUALIZADO, alCambiarPlan);
     return () => {
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("online", alVolver);
+      window.removeEventListener(EVENTO_PLAN_ACTUALIZADO, alCambiarPlan);
     };
   }, [load]);
 

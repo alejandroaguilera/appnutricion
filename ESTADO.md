@@ -4,7 +4,50 @@ Estado real de construcción contra el orden de fases del §9 de `APP-NUTRICION-
 El spec es el contrato de diseño y no se edita; este archivo es lo que va cambiando.
 
 **En vivo:** https://appnutricion.mrhapps.mx
-**Última actualización:** 2026-11-30 (ronda 11 — dictar el día, pantalla Hoy, precisión del estimador)
+**Última actualización:** 2026-11-30 (ronda 12 — sincronización con pruebas; ronda 11 — dictar el día, Hoy, estimador)
+
+## Ronda 12 — sincronización: pruebas primero, luego los cambios
+
+**Hay pruebas automáticas** (`npm test`, vitest + fake-indexeddb, en `tests/`).
+Es la primera vez. Cubren la reconciliación, la cola de envío y el upsert del
+día en el servidor, con IndexedDB simulado y `fetch` simulado. 8 de las 23
+fallaban contra el código anterior: eran bugs reales, no hipótesis.
+
+**Reglas que cambiaron** (también en `CLAUDE.md`):
+
+1. **"Podar fantasmas" se sustituyó por "volver a encolar".** La reconciliación
+   borraba cualquier comida local que el servidor no mencionara y que no tuviera
+   envío pendiente. El servidor devuelve el día entero con las borradas
+   incluidas, así que "no la mencionó" solo puede significar "nunca le llegó":
+   borrarla era descartar un registro en silencio. Ahora se reencola su PUT
+   (idempotente por UUID). `ReconcileResult.reenviadas` lo cuenta.
+2. **"El servidor manda" ya no aplica a agua/peso/nota cuando hay un cambio del
+   día en la cola.** Antes `diasStore.put(servidor)` era incondicional: lo local
+   retrocedía, y el siguiente "+250 ml" partía del valor viejo y, al enviarse,
+   borraba el anterior. Id y revisión siguen siendo del servidor.
+3. **La cola se mira antes y después del `fetch`.** La respuesta es una foto del
+   servidor de algún momento del viaje; si la cola entregó algo mientras tanto,
+   ya no está pendiente pero la foto puede no traerlo. Con una sola mirada, una
+   comida recién entregada desaparecía del teléfono hasta la siguiente
+   reconciliación (bug encontrado al escribir las pruebas).
+4. **El PUT con el que nace un día lleva `soloCrear: true`** y el servidor no
+   toca un día que ya existe cuando lo recibe. Antes ese PUT (todo en null) era
+   un reemplazo completo: registrar una comida en un teléfono que aún no había
+   reconciliado borraba el agua o el peso mandados por Telegram ese día. Sin
+   migración: es un campo del payload, no una columna.
+
+**Además:** las reconciliaciones de una misma fecha se comparten (una sola
+petición al abrir, antes dos); una forzada que llega con otra en curso espera y
+repite una vez. El service worker (v4) sirve plan/catálogo/platillos con
+red-primero y caché solo sin señal: un cambio de plan se ve a la primera.
+`hydrateCatalog` avisa (`EVENTO_PLAN_ACTUALIZADO`) cuando el plan cambió y
+`useHoyData` recarga: en una instalación nueva ya no quedan pantallas sin plan.
+
+**Sigue pendiente, anotado:** el día es último-en-escribir-gana campo por
+campo completo. Si Telegram suma agua mientras el teléfono tiene un cambio de
+agua sin enviar, gana el del teléfono y lo de Telegram se pierde. Arreglarlo de
+fondo es mandar incrementos en vez de totales. `app/comida/[mealId]` y
+`app/plan` siguen reconciliando hoy sin necesitarlo (ahora deduplicado, barato).
 
 ## Ronda 11 — dictar el día, pantalla Hoy, precisión del estimador
 
@@ -58,11 +101,7 @@ perdían uno; salir de peso/nota sin cambios encolaba un PUT; Hoy no cambiaba de
 día si la PWA quedaba abierta pasada la medianoche. `useHoyData` ya no recarga
 todo (reconciliación incluida) por cada +250 ml.
 
-**Pendiente, reportado y NO tocado (zona de sync):** `AppInit` y `useHoyData`
-reconcilian hoy a la vez (dos `GET /api/days` al abrir); el service worker
-sirve `/api/plan|catalog|dishes` con stale-while-revalidate, así que un cambio
-de plan tarda dos aperturas en verse; la reconciliación pisa el `DayLog` local
-aunque haya un PUT del día pendiente (agua/nota pueden retroceder un momento).
+Lo que esta ronda dejó reportado en la zona de sync se atendió en la ronda 12.
 
 **Precisión del estimador, medida.** Alejandro la sentía «70 % correcta». Se
 midió contra la URL en vivo con 13 comidas de referencia (tacos, Big Mac,
@@ -539,7 +578,8 @@ sesión las "arreglaría" de vuelta.
   ```
   Revisar el SQL a mano: solo `ADD COLUMN` nulable o con default, `CREATE TABLE`,
   `CREATE INDEX`. Si falla, el contenedor no levanta y no hay shell para arreglarlo.
-- La verificación real es `curl` contra la URL en vivo. No hay runtime local.
+- La verificación de pantallas y endpoints es `curl`/`navegar` contra la URL
+  en vivo: no hay runtime local. La de sincronización es `npm test`.
 
 ## Historia que conviene no repetir
 

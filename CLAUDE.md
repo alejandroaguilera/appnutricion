@@ -40,9 +40,18 @@ React 19, Prisma + Postgres, Tailwind 4, IndexedDB vía `idb`. Sin `src/`:
 - No hay `docker exec`, ni shell en el contenedor, ni Postgres/Docker local.
   Las migraciones se generan con `prisma migrate diff` (receta en `ESTADO.md`)
   y se verifican con `curl` contra la URL en vivo.
+- **La sincronización (`lib/sync/`, `lib/db/`) se verifica con `tests/`, no con
+  `curl`.** `curl` no puede reproducir "sin señal y luego llega un cambio de
+  Telegram". Antes de tocar esa zona, escribe la prueba que falla; después el
+  cambio.
+- **La reconciliación no borra ni pisa lo que el servidor no conoce.** Una
+  comida local ausente de la respuesta se vuelve a encolar (nunca se poda), y
+  el agua/peso/nota local no se sobrescribe mientras haya un cambio del día en
+  la cola. La cola se mira antes Y después de la petición: la respuesta puede
+  ser anterior a lo que se acaba de entregar.
 
 ## Verificación antes de desplegar
 
 ```
-npx tsc --noEmit && npx eslint && npm run build && npx prisma validate
+npx tsc --noEmit && npx eslint && npx vitest run && npm run build && npx prisma validate
 ```

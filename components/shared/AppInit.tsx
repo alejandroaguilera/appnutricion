@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { initSyncListeners, onDrained } from "@/lib/sync/flush";
-import { reconcileDays } from "@/lib/sync/reconcile";
+import { reconcileDay, reconcileDays } from "@/lib/sync/reconcile";
 import { hydrateCatalog } from "@/lib/db/catalogSync";
 import { getDB, getRepairReport } from "@/lib/db/indexeddb";
 import { localDayString } from "@/lib/date";
@@ -23,7 +23,9 @@ export function AppInit() {
 
     initSyncListeners();
     void hydrateCatalog();
-    void reconcileDays([localDayString()]);
+    // Sin forzar: la pantalla que se está montando pide este mismo día a la
+    // vez, y las dos comparten una sola petición (ver `reconcileDay`).
+    void reconcileDay(localDayString());
 
     // La migración v2 corre una sola vez en el dispositivo y es irreversible;
     // su reporte es la única evidencia de qué encontró y qué reparó.
@@ -34,7 +36,7 @@ export function AppInit() {
 
     const onOnline = () => {
       void hydrateCatalog();
-      void reconcileDays([localDayString()]);
+      void reconcileDay(localDayString());
     };
     window.addEventListener("online", onOnline);
     return () => {

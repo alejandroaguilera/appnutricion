@@ -13,7 +13,11 @@
 //
 // v3: pestaña nueva "Dictar" (/dictar). Su API (`POST /api/dictado/stream`)
 // no se cachea nunca: el `fetch` de abajo solo intercepta GET.
-const CACHE_VERSION = "v3";
+//
+// v4: plan, catálogo y platillos pasan a red-primero. Con
+// stale-while-revalidate, `hydrateCatalog` recibía la copia ANTERIOR y la
+// escribía en IndexedDB: un cambio de plan tardaba dos aperturas en verse.
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const DATA_CACHE = `data-${CACHE_VERSION}`;
@@ -51,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
   } else if (DATA_ROUTE_PREFIXES.some((p) => url.pathname.startsWith(p))) {
-    event.respondWith(staleWhileRevalidate(request, DATA_CACHE));
+    event.respondWith(redPrimero(request, DATA_CACHE));
   } else if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, SHELL_CACHE));
   }
@@ -65,16 +69,19 @@ async function cacheFirst(request, cacheName) {
   return res;
 }
 
-async function staleWhileRevalidate(request, cacheName) {
+// Datos de catálogo/plan: lo vigente es lo del servidor; la copia guardada
+// solo sirve cuando no hay red (para que el registro funcione offline, §4).
+async function redPrimero(request, cacheName) {
   const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  const network = fetch(request)
-    .then((res) => {
-      if (res.ok) cache.put(request, res.clone());
-      return res;
-    })
-    .catch(() => cached);
-  return cached ?? network;
+  try {
+    const res = await fetch(request);
+    if (res.ok) cache.put(request, res.clone());
+    return res;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
 }
 
 async function networkFirst(request, cacheName) {
