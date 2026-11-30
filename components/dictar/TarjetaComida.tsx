@@ -101,7 +101,7 @@ export function TarjetaComida({
       {(comida.confianza < 0.5 || comida.supuestos) && (
         <div className="mt-2 flex flex-col gap-0.5 text-xs text-muted">
           {comida.confianza < 0.5 && <p>Estimación con poca información; revisa las cantidades.</p>}
-          {comida.supuestos && <p>Supuse: {comida.supuestos}</p>}
+          {comida.supuestos && <p>Supuse: {comida.supuestos.replace(/^supuse\s+/i, "")}</p>}
         </div>
       )}
       {comida.dishId && <p className="mt-2 text-xs text-muted">Receta de tu platillo guardado.</p>}

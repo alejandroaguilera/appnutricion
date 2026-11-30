@@ -27,7 +27,7 @@ export function SelectorDia({
   const otro = fecha !== hoy && fecha !== ayer;
 
   if (bloqueado) {
-    return <p className="text-xs capitalize text-muted">{fechaLarga(fecha)}</p>;
+    return <p className="text-xs text-muted first-letter:uppercase">{fechaLarga(fecha)}</p>;
   }
 
   return (
@@ -44,7 +44,7 @@ export function SelectorDia({
           (otro ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-raised text-foreground")
         }
       >
-        <span className="capitalize">{otro ? fechaLarga(fecha) : "Otro día"}</span>
+        <span className="first-letter:uppercase">{otro ? fechaLarga(fecha) : "Otro día"}</span>
         {/* El input nativo cubre el chip entero: el selector de fecha del
             sistema es mejor en el teléfono que cualquier calendario propio. */}
         <input
