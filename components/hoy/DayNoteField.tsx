@@ -16,7 +16,11 @@ export function DayNoteField({
   const [value, setValue] = useState(dayLog?.notas ?? "");
 
   const commit = async () => {
-    const updated = await updateDayLogField(fecha, { notas: value.trim() === "" ? null : value });
+    const notas = value.trim() === "" ? null : value;
+    // Tocar el campo y salir sin escribir no es un cambio: antes cada blur
+    // encolaba un PUT del día (y creaba un DayLog vacío si no existía).
+    if (notas === (dayLog?.notas ?? null)) return;
+    const updated = await updateDayLogField(fecha, { notas });
     onChange(updated);
   };
 
@@ -27,7 +31,7 @@ export function DayNoteField({
       onBlur={() => void commit()}
       placeholder="Nota del día (opcional)"
       rows={2}
-      className="w-full resize-none rounded-xl border border-border bg-surface-raised px-3 py-2 text-sm text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="w-full resize-none rounded-xl border border-border bg-surface-raised px-3 py-2 text-base text-foreground placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     />
   );
 }

@@ -4,7 +4,77 @@ Estado real de construcción contra el orden de fases del §9 de `APP-NUTRICION-
 El spec es el contrato de diseño y no se edita; este archivo es lo que va cambiando.
 
 **En vivo:** https://appnutricion.mrhapps.mx
-**Última actualización:** 2026-10-06 (ronda 10 — comidas guardadas, días pasados, paleta)
+**Última actualización:** 2026-11-30 (ronda 11 — dictar el día, pantalla Hoy, precisión del estimador)
+
+## Ronda 11 — dictar el día, pantalla Hoy, precisión del estimador
+
+**Dictar el día** (pestaña nueva **Dictar**, `/dictar`). El problema: registrar
+comida por comida, al final del día, da tanta flojera que no se hace. Ahora se
+abre una conversación, se dicta de un jalón todo lo comido (con el dictado del
+teclado, sobre un `textarea`) y el modelo arma el borrador de TODAS las comidas
+del día, cada una en su tiempo del plan. Si le falta un dato que mueve el
+número (>15-20 % o >80 kcal de esa comida) pregunta, con opciones tocables y
+campo libre; máximo 4 preguntas por turno y siempre con su mejor estimación ya
+puesta, porque contestar es opcional. «Registrar N comidas» es la confirmación
+obligatoria del §3.2: nada se guarda antes.
+
+- **Sin migración de Prisma.** Las conversaciones viven solo en IndexedDB
+  (store `dictados`, `DB_VERSION` 3, que solo agrega el store). No se
+  sincronizan entre dispositivos; las comidas que salen de ellas sí, por el
+  outbox normal. Decisión deliberada: una migración que falla deja la app sin
+  arrancar y sin shell.
+- **`POST /api/dictado/stream`** (SSE, sin estado, no escribe nada). El cliente
+  manda en cada turno la conversación, el borrador vigente (con ediciones a
+  mano, marcadas `editadaAMano`) y lo ya registrado ese día para no duplicar.
+  El modelo devuelve el borrador COMPLETO cada vez, no un diff. Una respuesta
+  sin comidas no vacía un borrador que ya existía (guarda en el cliente).
+- **Lo dictado se guarda antes de llamar al modelo** (misma lección del 1 de
+  septiembre): si la pestaña muere o la IA falla, el mensaje sigue ahí con
+  «Reintentar». El texto a medio escribir va a `localStorage`.
+- **Registrar es idempotente.** Cada comida anota su `mealEntryId` en la sesión
+  al crearse y la sesión queda `registrada` antes de navegar; un reintento
+  adopta la entrada ya creada (mismo slot, título y texto desde
+  `registrandoDesde`) en vez de duplicarla.
+- **Un platillo guardado vale lo mismo dictado que tocado**: si el modelo
+  devuelve `platilloCoincidente`, el servidor sustituye sus items por la receta
+  guardada. El prompt solo lo permite cuando la comida ES el platillo sin
+  añadidos (lección del atajo local que inventaba comida).
+- El prompt (`lib/ai/promptDictado.ts`) comparte por import la tabla de tasas,
+  el bloque «fuera del SMAE» y las reglas de `lib/ai/prompt.ts`: una comida
+  dictada y la misma estimada desde Registrar tienen que valer lo mismo.
+- Limitación conocida: las comidas dictadas para HOY quedan todas con la hora
+  en que se registraron (así funciona `registerMeal`); en un día pasado usan la
+  hora sugerida de su tiempo. Telegram no tiene este flujo.
+
+**Pantalla Hoy.** Cabecera en una línea y sin el dato de kcal repetido; dice
+cuánto queda («Quedan 620 kcal y 48 g de proteína»; pasarse es un dato, sin
+color de alarma). Tarjeta «Dictar mi día». Un tiempo vacío es un renglón de
+56 px con su hora sugerida (antes 118 px para decir «Pendiente»); con registros
+enseña el subtotal de kcal. El tiempo de ahora se resalta, resuelto contra los
+slots reales del plan (`components/hoy/slotActual.ts`), no con
+`currentSlotForTime`, que sigue devolviendo `snack_am`. Agua con `−` y +500 ml.
+Esqueleto en vez de «Cargando…». Bugs de paso: dos toques rápidos de agua
+perdían uno; salir de peso/nota sin cambios encolaba un PUT; Hoy no cambiaba de
+día si la PWA quedaba abierta pasada la medianoche. `useHoyData` ya no recarga
+todo (reconciliación incluida) por cada +250 ml.
+
+**Pendiente, reportado y NO tocado (zona de sync):** `AppInit` y `useHoyData`
+reconcilian hoy a la vez (dos `GET /api/days` al abrir); el service worker
+sirve `/api/plan|catalog|dishes` con stale-while-revalidate, así que un cambio
+de plan tarda dos aperturas en verse; la reconciliación pisa el `DayLog` local
+aunque haya un PUT del día pendiente (agua/nota pueden retroceder un momento).
+
+**Precisión del estimador, medida.** Alejandro la sentía «70 % correcta». Se
+midió contra la URL en vivo con 13 comidas de referencia (tacos, Big Mac,
+pizza, chilaquiles, pollo con arroz…): error medio ≈ 12 %, la mayoría dentro de
+±10 %. No estaba roto; había tres sesgos concretos y se corrigieron en el
+prompt: (1) grasa oculta — `cereal` es SIN grasa y la tortilla de harina, el
+pan dulce y lo frito salían 20 % abajo; (2) peso de carnes = cocido; (3)
+cantidades infladas cuando no se dicen (150 g de carne para 3 tacos de
+taquería). El resto del error es del propio SMAE (pechuga a 40 kcal/30 g
+contra ~50 reales) y es coherente con el plan de la nutrióloga: no se toca. La
+fuente mayor de error era adivinar cantidades, que es justo lo que las
+preguntas del dictado atacan. 1 de 13 llamadas en paralelo dio `timeout`.
 
 ## Ronda 10 — comidas fuera del plan, días pasados, paleta
 
@@ -194,6 +264,7 @@ plan. Si un bloque futuro vuelve a tener dos, hay que desambiguar por hora.
 | 11 | Estimación por texto y foto (`lib/ai/`) | ✅ activo (grok-4.5) |
 | 12 | Mensajes salientes de Telegram | ✅ resumen diario y revisión dominical |
 | — | Notas de voz en Telegram (fuera del §9) | ✅ activo (xAI `/v1/stt`) |
+| — | Dictar el día en la app (fuera del §9) | ✅ ronda 11 |
 
 Fuera de la tabla del §9, también construido: esqueleto de navegación por pestañas,
 pantalla de editar/borrar comida, almacenamiento de fotos, y un programador en

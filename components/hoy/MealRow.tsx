@@ -37,30 +37,40 @@ export function MealRow({
   const pendiente = entry.estadoClasificacion === "pendiente";
 
   return (
-    <li>
-      <Link
-        href={`/comida/${entry.id}`}
-        className="flex items-start gap-3 border-b border-border py-3 last:border-b-0"
-      >
+    // El divisor va en el <li>: en el <Link> `last:` siempre aplicaba (es el
+    // único hijo de su <li>) y los renglones salían sin separación.
+    <li className="border-b border-border last:border-b-0">
+      <Link href={`/comida/${entry.id}`} className="flex items-start gap-3 py-2.5">
         {entry.fotoPrincipalId && (
+          // Dimensiones fijas + lazy/async: la miniatura no empuja el renglón
+          // al llegar ni compite con el primer pintado de la pantalla.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={`/api/photos/${entry.fotoPrincipalId}?mini=1`}
             alt=""
-            className="size-11 shrink-0 rounded-lg object-cover"
+            width={44}
+            height={44}
+            loading="lazy"
+            decoding="async"
+            className="size-11 shrink-0 rounded-lg bg-surface-raised object-cover"
           />
         )}
 
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          {/* El título puede ir en dos líneas: "Batido de proteína post-gym"
+              truncado a la mitad no dice qué fue. El detalle sí va en una. */}
+          <p className="flex items-start gap-1.5 text-sm font-medium leading-snug text-foreground">
             {entry.origen === "telegram" && (
-              <MessageCircle className="size-3.5 shrink-0 text-muted" aria-label="Registrado por Telegram" />
+              <MessageCircle
+                className="mt-0.5 size-3.5 shrink-0 text-muted"
+                aria-label="Registrado por Telegram"
+              />
             )}
-            <span className="truncate">{entry.titulo ?? slotNombre}</span>
+            <span className="line-clamp-2 break-words">{entry.titulo ?? slotNombre}</span>
           </p>
-          {detalle && <p className="truncate text-xs text-muted">{detalle}</p>}
-          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-            <Clock className="size-3" />
+          {detalle && <p className="mt-0.5 truncate text-xs text-muted">{detalle}</p>}
+          <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
+            <Clock className="size-3 shrink-0" aria-hidden />
             {hora}
             {pendiente && (
               <span className="truncate text-warning">
@@ -72,8 +82,8 @@ export function MealRow({
         </div>
 
         <div className="shrink-0 text-right text-sm tabular-nums">
-          <p className="text-foreground">{Math.round(kcal)} kcal</p>
-          <p className="text-xs text-muted">{Math.round(proteina)} g P</p>
+          <p className="font-medium text-foreground">{Math.round(kcal)} kcal</p>
+          <p className="text-xs text-macro-p">{Math.round(proteina)} g P</p>
         </div>
       </Link>
     </li>

@@ -23,9 +23,11 @@ export function WeightTodayCard({
   const commit = async () => {
     setEditing(false);
     const n = Number(value);
-    const updated = await updateDayLogField(fecha, {
-      pesoCorporalKg: value.trim() === "" || Number.isNaN(n) ? null : n,
-    });
+    const pesoCorporalKg = value.trim() === "" || Number.isNaN(n) ? null : n;
+    // Abrir y cerrar sin cambiar nada no es un cambio: antes encolaba un PUT
+    // del día (y, en un día sin DayLog, creaba uno vacío).
+    if (pesoCorporalKg === (dayLog?.pesoCorporalKg ?? null)) return;
+    const updated = await updateDayLogField(fecha, { pesoCorporalKg });
     onChange(updated);
   };
 
@@ -40,14 +42,18 @@ export function WeightTodayCard({
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onBlur={() => void commit()}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-          className="w-20 rounded-lg border border-border bg-surface-raised px-2 py-1 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          aria-label="Peso de hoy en kg"
+          className="h-11 w-24 rounded-lg border border-border bg-surface-raised px-2 text-base tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
       ) : (
         <button
           type="button"
-          onClick={() => setEditing(true)}
-          className="text-sm tabular-nums text-foreground underline decoration-border underline-offset-4"
+          onClick={() => {
+            setValue(dayLog?.pesoCorporalKg?.toString() ?? "");
+            setEditing(true);
+          }}
+          className="min-h-11 text-sm tabular-nums text-foreground underline decoration-border underline-offset-4"
         >
           {dayLog?.pesoCorporalKg != null ? `${dayLog.pesoCorporalKg} kg` : "Registrar peso"}
         </button>

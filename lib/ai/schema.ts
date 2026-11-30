@@ -27,7 +27,9 @@ const macrosPropias = {
   grasaG: z.number().min(0).max(300).nullish(),
 };
 
-const itemSchema = z.object({
+// Exportado: el dictado del día (`lib/ai/dictado.ts`) valida sus items con este
+// mismo esquema, para que un alimento dictado y uno estimado tengan la misma forma.
+export const itemSchema = z.object({
   nombre: z.string().max(60),
   cantidad: z.string().max(40).nullish(),
   grupo: z.enum(FOOD_GROUP_CLAVES),
@@ -55,7 +57,7 @@ export type Estimacion = z.infer<typeof estimacionSchema>;
 
 // Los modelos envuelven el JSON en cercas de código con bastante frecuencia,
 // incluso pidiendo response_format json_object.
-function limpiar(texto: string): string {
+export function limpiar(texto: string): string {
   const t = texto.trim();
   const cerca = t.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (cerca) return cerca[1].trim();

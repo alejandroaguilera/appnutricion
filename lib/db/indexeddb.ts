@@ -10,6 +10,7 @@ import type {
   MealEntryPortionRecord,
   OutboxRecord,
   SyncStateRecord,
+  DictadoRecord,
 } from "./types";
 
 interface AppNutricionDB extends DBSchema {
@@ -58,10 +59,18 @@ interface AppNutricionDB extends DBSchema {
     key: string;
     value: SyncStateRecord;
   };
+  // v3: conversaciones de "Dictar el día". Viven SOLO aquí, no se sincronizan
+  // al servidor (ver lib/db/dictados.ts); las comidas que salen de ellas sí,
+  // por el outbox normal.
+  dictados: {
+    key: string;
+    value: DictadoRecord;
+    indexes: { "by-actualizadoEn": Date };
+  };
 }
 
 const DB_NAME = "appnutricion-db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<AppNutricionDB>> | null = null;
 let ultimoReporteReparacion: RepairReport | null = null;
@@ -110,6 +119,14 @@ export function getDB(): Promise<IDBPDatabase<AppNutricionDB>> {
           if (oldVersion >= 1) {
             ultimoReporteReparacion = await repairV2(tx);
           }
+        }
+
+        // v3 solo AGREGA un store. No toca los existentes ni corre reparación:
+        // una migración que reescribe datos del registro es justo lo que no
+        // hace falta para guardar conversaciones.
+        if (oldVersion < 3) {
+          const dictados = db.createObjectStore("dictados", { keyPath: "id" });
+          dictados.createIndex("by-actualizadoEn", "actualizadoEn");
         }
       },
     });

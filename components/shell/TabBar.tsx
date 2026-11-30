@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sun, CalendarDays, ClipboardList, Settings } from "lucide-react";
+import { Sun, Mic, CalendarDays, ClipboardList, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/hoy", label: "Hoy", Icon: Sun },
+  { href: "/dictar", label: "Dictar", Icon: Mic },
   { href: "/historial", label: "Historial", Icon: CalendarDays },
   { href: "/plan", label: "Plan", Icon: ClipboardList },
   { href: "/ajustes", label: "Ajustes", Icon: Settings },
@@ -14,8 +15,9 @@ const TABS = [
 
 // Registrar una comida es una TAREA, no un destino: mientras dura, la barra
 // desaparece para que la pantalla sea completa y no haya forma de salirse a
-// medias por accidente.
-const RUTAS_SIN_TABS = [/^\/registrar/, /^\/comida\//];
+// medias por accidente. Una conversación de "Dictar el día" igual: tiene su
+// propio panel fijo abajo (texto y botón de registrar) y su botón de volver.
+const RUTAS_SIN_TABS = [/^\/registrar/, /^\/comida\//, /^\/dictar\/.+/];
 
 export function TabBar() {
   const pathname = usePathname();

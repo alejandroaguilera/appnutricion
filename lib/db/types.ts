@@ -198,3 +198,79 @@ export interface SyncStateRecord {
   // segunda oportunidad a los errores permanentes.
   build?: string;
 }
+
+// ── Dictar el día: conversaciones con la IA (solo IndexedDB, v3). ─────────
+// No hay tabla en Postgres a propósito: una migración en un contenedor sin
+// shell es un riesgo que no paga una conversación. Lo que sí llega al servidor
+// son las comidas que se registran desde ella, por el camino normal.
+
+/** Un alimento del borrador. Las macros propias solo cuentan en `libre`. */
+export interface ItemBorrador {
+  id: string;
+  nombre: string;
+  cantidad: string | null;
+  grupo: FoodGroupClave;
+  porciones: number;
+  /** Si el atleta lo enlazó al catálogo desde el editor. */
+  foodItemId: string | null;
+  kcal?: number | null;
+  proteinaG?: number | null;
+  carbosG?: number | null;
+  grasaG?: number | null;
+}
+
+export interface ComidaBorrador {
+  /** Identificador estable dentro de la conversación ("c1"); lo usan las preguntas. */
+  ref: string;
+  tiempo: PlanMealSlotClave;
+  titulo: string;
+  /** Platillo guardado al que corresponde, resuelto por el servidor. */
+  dishId: string | null;
+  items: ItemBorrador[];
+  confianza: number;
+  supuestos: string | null;
+  /** El fragmento del dictado que describe esta comida. */
+  textoOriginal: string | null;
+  /** El atleta la tocó a mano: el modelo debe respetarla tal cual. */
+  editadaAMano: boolean;
+  /** La comida ya registrada a partir de ésta. Es lo que evita registrarla dos veces. */
+  mealEntryId: string | null;
+}
+
+export interface PreguntaDictado {
+  id: string;
+  comidaRef: string | null;
+  texto: string;
+  opciones: string[];
+  multiple: boolean;
+}
+
+export interface MensajeDictado {
+  id: string;
+  rol: "usuario" | "asistente";
+  texto: string;
+  creadoEn: Date;
+  preguntas?: PreguntaDictado[];
+  /** Motivo legible si la respuesta a este mensaje falló; se puede reintentar. */
+  error?: string | null;
+}
+
+export type EstadoDictado = "abierta" | "registrada";
+
+export interface DictadoRecord {
+  id: string; // UUID v4 de cliente
+  fecha: string; // "YYYY-MM-DD" — el día dictado, no el de creación
+  estado: EstadoDictado;
+  mensajes: MensajeDictado[];
+  borrador: ComidaBorrador[] | null;
+  /** Comidas creadas al registrar. Es lo que hace idempotente el botón. */
+  mealEntryIds: string[];
+  /**
+   * Cuándo empezó el intento de registro. Si la pestaña muere entre crear una
+   * comida y anotar su id aquí, al reintentar se busca la comida creada desde
+   * entonces en vez de crear otra.
+   */
+  registrandoDesde: Date | null;
+  creadoEn: Date;
+  actualizadoEn: Date;
+}

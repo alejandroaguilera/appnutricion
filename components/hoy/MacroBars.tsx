@@ -1,12 +1,12 @@
 import { cn } from "@/lib/utils";
 import type { MacroResumen } from "@/lib/nutrition/summary";
 
-function pct(actual: number, objetivo: number): number {
+export function pct(actual: number, objetivo: number): number {
   if (objetivo <= 0) return 0;
   return (actual / objetivo) * 100;
 }
 
-function Barra({ valor, className }: { valor: number; className?: string }) {
+export function Barra({ valor, className }: { valor: number; className?: string }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
       <div
@@ -44,43 +44,36 @@ function MacroFila({
   );
 }
 
-// Vista de macros del día: kcal + P/C/G contra el objetivo del plan.
+// P/C/G del día contra el objetivo del plan. Las kcal no van aquí: la
+// cabecera ya las dice con número y una sola barra (antes salían dos veces,
+// el número grande y una fila "kcal 0 / 1475 kcal" justo debajo).
 // Distinto de las barras de porciones (§3.1): aquí se lee el aporte
 // nutricional congelado; abajo se verifica el plan en intercambios SMAE.
 // Sin rojo ni ✗ (§7.4): pasar el objetivo solo llena la barra al tope.
 export function MacroBars({ macros }: { macros: MacroResumen }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-3 gap-3">
       <MacroFila
-        etiqueta="kcal"
-        actual={macros.kcalActual}
-        objetivo={macros.kcalObjetivo}
-        unidad="kcal"
-        className="bg-primary"
+        etiqueta="P"
+        actual={macros.proteinaActual}
+        objetivo={macros.proteinaObjetivo}
+        unidad="g"
+        className="bg-macro-p"
       />
-      <div className="grid grid-cols-3 gap-3">
-        <MacroFila
-          etiqueta="P"
-          actual={macros.proteinaActual}
-          objetivo={macros.proteinaObjetivo}
-          unidad="g"
-          className="bg-macro-p"
-        />
-        <MacroFila
-          etiqueta="C"
-          actual={macros.carbosActual}
-          objetivo={macros.carbosObjetivo}
-          unidad="g"
-          className="bg-macro-c"
-        />
-        <MacroFila
-          etiqueta="G"
-          actual={macros.grasaActual}
-          objetivo={macros.grasaObjetivo}
-          unidad="g"
-          className="bg-macro-g"
-        />
-      </div>
+      <MacroFila
+        etiqueta="C"
+        actual={macros.carbosActual}
+        objetivo={macros.carbosObjetivo}
+        unidad="g"
+        className="bg-macro-c"
+      />
+      <MacroFila
+        etiqueta="G"
+        actual={macros.grasaActual}
+        objetivo={macros.grasaObjetivo}
+        unidad="g"
+        className="bg-macro-g"
+      />
     </div>
   );
 }

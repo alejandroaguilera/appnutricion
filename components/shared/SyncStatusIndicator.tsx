@@ -18,17 +18,39 @@ export function SyncStatusIndicator() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [abierto, setAbierto] = useState(false);
 
+  // El objeto nuevo de cada lectura re-renderizaba el indicador cada 5 s
+  // aunque nada cambiara; se conserva el anterior si es igual.
   const refresh = useCallback(() => {
-    getSyncStatus().then(setStatus).catch(() => {});
+    getSyncStatus()
+      .then((s) =>
+        setStatus((prev) =>
+          prev &&
+          prev.pendientes === s.pendientes &&
+          prev.conError === s.conError &&
+          prev.ultimoError === s.ultimoError
+            ? prev
+            : s
+        )
+      )
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     refresh();
     const unsubscribe = subscribeSyncStatus(refresh);
-    const interval = setInterval(refresh, 5000);
+    // Con la app en segundo plano no hay nadie mirando: no se lee el outbox.
+    // Al volver se lee de inmediato.
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 5000);
+    const alVolver = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", alVolver);
     return () => {
       unsubscribe();
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", alVolver);
     };
   }, [refresh]);
 
