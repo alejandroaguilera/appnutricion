@@ -72,7 +72,7 @@ export function ListaDictados() {
                 <Link href={`/dictar/${d.id}`} className="flex min-w-36 flex-1 min-h-16 items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-sm font-medium text-foreground">
-                      <span className="capitalize">{fechaLarga(d.fecha)}</span>
+                      <span className="inline-block first-letter:uppercase">{fechaLarga(d.fecha)}</span>
                       <span className="text-xs font-normal text-muted">
                         {d.estado === "registrada" ? "· Registrada" : "· Abierta"}
                       </span>

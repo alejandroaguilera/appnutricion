@@ -44,7 +44,7 @@ export function SelectorDia({
           (otro ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-raised text-foreground")
         }
       >
-        <span className="first-letter:uppercase">{otro ? fechaLarga(fecha) : "Otro día"}</span>
+        <span className="inline-block first-letter:uppercase">{otro ? fechaLarga(fecha) : "Otro día"}</span>
         {/* El input nativo cubre el chip entero: el selector de fecha del
             sistema es mejor en el teléfono que cualquier calendario propio. */}
         <input
